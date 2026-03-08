@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍎 APPLE CLICKER - ULTIMATE WEB 🍎</title>
+    <style>
+        :root {
+            --bg-color: #0a0e27;
+            --panel-color: #1a1f3a;
+            --accent-green: #00ff88;
+            --accent-red: #ff6b6b;
+            --text-white: #ffffff;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-white);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Навигация (Табы) */
+        .tabs {
+            display: flex;
+            background: var(--panel-color);
+            width: 100%;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: #888;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+
+        .tab-btn.active {
+            color: var(--accent-green);
+            border-bottom: 2px solid var(--accent-green);
+        }
+
+        /* Секции контента */
+        .content-section {
+            display: none;
+            width: 90%;
+            max-width: 800px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .content-section.active {
+            display: block;
+        }
+
+        /* Игровая зона */
+        .score-board {
+            background: var(--panel-color);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        #apple-btn {
+            font-size: 120px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.1s;
+            user-select: none;
+        }
+
+        #apple-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* Магазин */
+        .upgrade-card {
+            background: #28a745;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: left;
+        }
+
+        .upgrade-card.disabled {
+            opacity: 0.6;
+            filter: grayscale(1);
+        }
+
+        .buy-btn {
+            background: white;
+            color: black;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Статистика (ASCII стиль как в оригинале) */
+        #stats-pre {
+            background: #000;
+            color: var(--accent-green);
+            padding: 20px;
+            text-align: left;
+            overflow-x: auto;
+            border: 1px solid var(--accent-green);
+        }
+
+        .achievement-item {
+            background: var(--panel-color);
+            margin: 5px 0;
+            padding: 10px;
+            border-radius: 5px;
+            border-left: 5px solid #444;
+        }
+
+        .achievement-item.unlocked {
+            border-left-color: gold;
+            color: gold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('game')">🎮 ИГРА</button>
+        <button class="tab-btn" onclick="showTab('shop')">🛒 МАГАЗИН</button>
+        <button class="tab-btn" onclick="showTab('stats')">📊 СТАТИСТИКА</button>
+        <button class="tab-btn" onclick="showTab('achievements')">🏆 ДОСТИЖЕНИЯ</button>
+    </div>
+
+    <div id="game" class="content-section active">
+        <h1 style="color: var(--accent-green);">🍎 APPLE CLICKER ULTIMATE 🍎</h1>
+        
+        <div class="score-board">
+            <div>
+                <div style="color: #ffaa00; font-weight: bold;">УРОВЕНЬ</div>
+                <div id="lvl-val">1</div>
+            </div>
+            <div>
+                <div style="color: #00ff00; font-weight: bold;">ЯБЛОК</div>
+                <div id="score-val">0</div>
+            </div>
+            <div>
+                <div style="color: #ff6b6b; font-weight: bold;">КОМБО</div>
+                <div id="combo-val">x1.0</div>
+            </div>
+        </div>
+
+        <button id="apple-btn">🍎</button>
+        
+        <p id="click-power-info">Сила клика: 1 × 1.0</p>
+        
+        <div style="margin-top: 20px;">
+            <button onclick="saveGame()" style="background: #28a745; color: white; padding: 10px;">💾 СОХРАНИТЬ</button>
+            <button onclick="resetGame()" style="background: #dc3545; color: white; padding: 10px;">🔄 СБРОС</button>
+        </div>
+    </div>
+
+    <div id="shop" class="content-section">
+        <h2>🛒 МАГАЗИН УЛУЧШЕНИЙ</h2>
+        <div id="upgrades-container">
+            </div>
+    </div>
+
+    <div id="stats" class="content-section">
+        <h2>📊 ОБЩАЯ СТАТИСТИКА</h2>
+        <pre id="stats-pre"></pre>
+    </div>
+
+    <div id="achievements" class="content-section">
+        <h2>🏆 ДОСТИЖЕНИЯ</h2>
+        <div id="ach-container"></div>
+    </div>
+
+    <script>
+        // СОСТОЯНИЕ ИГРЫ
+        let state = {
+            score: 0,
+            total_score: 0,
+            level: 1,
+            experience: 0,
+            click_power: 1,
+            click_multiplier: 1,
+            combo_multiplier: 1.0,
+            combo_counter: 0,
+            last_click_time: 0,
+            upgrades: {
+                autoclicker: { name: "Автокликер", count: 0, price: 50, color: "#28a745", emoji: "🤖" },
+                multiplier: { name: "Умножитель", count: 0, price: 200, color: "#ffc107", emoji: "⚡" },
+                rain: { name: "Дождь яблок", count: 0, price: 500, color: "#17a2b8", emoji: "🌧️" },
+                pet: { name: "Питомец", count: 0, price: 2000, color: "#9b59b6", emoji: "🐕" }
+            },
+            achievements: {
+                first_click: { name: "🎯 Первый клик", unlocked: false },
+                millionaire: { name: "💰 Миллионер", unlocked: false }
+            },
+            start_time: Date.now()
+        };
+
+        // ЛОГИКА ТАБОВ
+        function showTab(tabId) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(tabId === 'stats') updateStatsUI();
+        }
+
+        // КЛИК
+        document.getElementById('apple-btn').onclick = () => {
+            const now = Date.now();
+            if (now - state.last_click_time < 2000) {
+                state.combo_counter++;
+                if (state.combo_counter % 5 === 0) state.combo_multiplier += 0.2;
+            } else {
+                state.combo_counter = 1;
+                state.combo_multiplier = 1.0;
+            }
+            state.last_click_time = now;
+
+            let damage = state.click_power * state.click_multiplier * state.combo_multiplier;
+            state.score += Math.floor(damage);
+            state.total_score += Math.floor(damage);
+            state.experience += (damage / 100);
+
+            checkLevelUp();
+            checkAchievements();
+            updateUI();
+        };
+
+        function checkLevelUp() {
+            let nextLvlExp = 1000 * Math.pow(state.level, 1.5);
+            if (state.experience >= nextLvlExp) {
+                state.level++;
+                state.experience = 0;
+                state.click_power += 2;
+                alert(`🎉 УРОВЕНЬ ПОВЫШЕН! Теперь вы на ${state.level} уровне!`);
+            }
+        }
+
+        function buyUpgrade(id) {
+            let upg = state.upgrades[id];
+            if (state.score >= upg.price) {
+                state.score -= upg.price;
+                upg.count++;
+                if(id === 'multiplier') state.click_multiplier += 0.5;
+                upg.price = Math.floor(upg.price * 1.2);
+                updateUI();
+                renderUpgrades();
+            } else {
+                alert("Не хватает яблок!");
+            }
+        }
+
+        // РЕНДЕРИНГ МАГАЗИНА
+        function renderUpgrades() {
+            const container = document.getElementById('upgrades-container');
+            container.innerHTML = '';
+            for (let id in state.upgrades) {
+                let upg = state.upgrades[id];
+                container.innerHTML += `
+                    <div class="upgrade-card" style="background: ${upg.color}">
+                        <div>
+                            <strong>${upg.emoji} ${upg.name}</strong> (x${upg.count})<br>
+                            <small>Цена: ${upg.price} 🍎</small>
+                        </div>
+                        <button class="buy-btn" onclick="buyUpgrade('${id}')">КУПИТЬ</button>
+                    </div>
+                `;
+            }
+        }
+
+        // ОБНОВЛЕНИЕ UI
+        function updateUI() {
+            document.getElementById('score-val').innerText = Math.floor(state.score).toLocaleString();
+            document.getElementById('lvl-val').innerText = state.level;
+            document.getElementById('combo-val').innerText = `x${state.combo_multiplier.toFixed(1)}`;
+            document.getElementById('click-power-info').innerText = `Сила клика: ${state.click_power} × ${state.click_multiplier.toFixed(1)}`;
+        }
+
+        function updateStatsUI() {
+            let elapsed = Math.floor((Date.now() - state.start_time) / 1000);
+            let text = `
+╔════════════════════════════════════╗
+║         📊 ОБЩАЯ СТАТИСТИКА        ║
+╠════════════════════════════════════╣
+  Яблок сейчас:     ${Math.floor(state.score)}
+  Всего добыто:     ${Math.floor(state.total_score)}
+  Уровень:          ${state.level}
+  Время в игре:     ${elapsed} сек.
+╚════════════════════════════════════╝`;
+            document.getElementById('stats-pre').innerText = text;
+        }
+
+        function checkAchievements() {
+            if (state.total_score >= 1) state.achievements.first_click.unlocked = true;
+            if (state.score >= 1000000) state.achievements.millionaire.unlocked = true;
+            renderAchievements();
+        }
+
+        function renderAchievements() {
+            const container = document.getElementById('ach-container');
+            container.innerHTML = '';
+            for (let id in state.achievements) {
+                let ach = state.achievements[id];
+                container.innerHTML += `
+                    <div class="achievement-item ${ach.unlocked ? 'unlocked' : ''}">
+                        ${ach.unlocked ? '✅' : '❌'} ${ach.name}
+                    </div>
+                `;
+            }
+        }
+
+        // АВТОКЛИК (Цикл раз в секунду)
+        setInterval(() => {
+            let passive = (state.upgrades.autoclicker.count * 1) + 
+                          (state.upgrades.rain.count * 5);
+            if (passive > 0) {
+                state.score += passive;
+                state.total_score += passive;
+                updateUI();
+            }
+        }, 1000);
+
+        // СОХРАНЕНИЕ
+        function saveGame() {
+            localStorage.setItem('appleClickerSave', JSON.stringify(state));
+            alert("Игра сохранена в браузере!");
+        }
+
+        function loadGame() {
+            let saved = localStorage.getItem('appleClickerSave');
+            if (saved) {
+                state = JSON.parse(saved);
+                state.start_time = Date.now(); // Сброс таймера сессии
+                updateUI();
+                renderUpgrades();
+                renderAchievements();
+            }
+        }
+
+        function resetGame() {
+            if(confirm("Сбросить весь прогресс?")) {
+                localStorage.removeItem('appleClickerSave');
+                location.reload();
+            }
+        }
+
+        // Инициализация
+        window.onload = () => {
+            loadGame();
+            renderUpgrades();
+            renderAchievements();
+        };
+    </script>
+</body>
+</html>
